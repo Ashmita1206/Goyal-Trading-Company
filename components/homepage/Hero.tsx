@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/Button'
 import { heroSlides } from '@/data/hero-images'
 import Link from 'next/link'
@@ -9,12 +9,9 @@ import Image from 'next/image'
 import { ArrowRight, FileText, MapPin, Layers, Calendar, Sparkles } from 'lucide-react'
 
 export function Hero() {
-  const prefersReducedMotion =
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-
+  const prefersReducedMotion = useReducedMotion()
   const [currentIndex, setCurrentIndex] = useState(0)
+  const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     if (prefersReducedMotion) return
@@ -27,30 +24,39 @@ export function Hero() {
   }, [prefersReducedMotion])
 
   const currentSlide = heroSlides[currentIndex]
+  const hasFailedImage = Boolean(failedSlides[currentSlide.imageUrl])
 
   return (
-    <section className="relative min-h-[85vh] lg:min-h-[92vh] flex items-center overflow-hidden bg-primary">
+    <section className="relative min-h-[82vh] lg:min-h-[90vh] flex items-center overflow-hidden bg-primary">
       {/* Background Image Carousel Layer */}
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div
-          key={currentSlide.imageUrl}
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.9, ease: 'easeInOut' }}
-          className="absolute inset-0 z-0"
-        >
-          <Image
-            src={currentSlide.imageUrl}
-            alt={currentSlide.imageAlt}
-            fill
-            priority={currentIndex === 0}
-            sizes="100vw"
-            quality={85}
-            className="object-cover object-center"
-          />
-        </motion.div>
-      </AnimatePresence>
+      {!hasFailedImage && (
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.div
+            key={currentSlide.imageUrl}
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 1.04 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.9, ease: 'easeInOut' }}
+            className="absolute inset-0 z-0"
+          >
+            <Image
+              src={currentSlide.imageUrl}
+              alt={currentSlide.imageAlt}
+              fill
+              priority={currentIndex === 0}
+              sizes="100vw"
+              quality={85}
+              className="object-cover object-center"
+              onError={() =>
+                setFailedSlides((prev) => ({
+                  ...prev,
+                  [currentSlide.imageUrl]: true,
+                }))
+              }
+            />
+          </motion.div>
+        </AnimatePresence>
+      )}
 
       {/* Dark gradient overlay tuned for readable high contrast */}
       <div className="absolute inset-0 z-10 bg-gradient-to-r from-primary-dark/95 via-primary/85 to-primary/60" />
@@ -58,7 +64,7 @@ export function Hero() {
 
       {/* Subtle grid pattern */}
       <div
-        className="absolute inset-0 z-10 opacity-10"
+        className="absolute inset-0 z-10 opacity-10 pointer-events-none"
         style={{
           backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)',
           backgroundSize: '40px 40px',
@@ -66,7 +72,7 @@ export function Hero() {
       />
 
       {/* Content Container */}
-      <div className="relative z-20 container mx-auto px-6 py-20 lg:py-28">
+      <div className="relative z-20 container mx-auto px-6 pt-16 pb-24 sm:py-20 lg:py-28">
         <div className="max-w-3xl">
           {/* Eyebrow Badge */}
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 mb-6">
@@ -83,7 +89,8 @@ export function Hero() {
 
           {/* Description */}
           <p className="font-body text-base sm:text-lg text-gray-200 mb-8 max-w-2xl leading-relaxed">
-            {currentSlide.description} Custom manufacturing for institutions, academies, sports teams, and corporate organizations across India.
+            {currentSlide.description} Custom manufacturing for institutions, academies, sports
+            teams, and corporate organizations across India.
           </p>
 
           {/* CTAs */}
@@ -148,15 +155,17 @@ export function Hero() {
       </div>
 
       {/* Slide Navigation Dots */}
-      <div className="absolute bottom-8 right-8 z-20 hidden sm:flex items-center gap-2 bg-black/30 backdrop-blur-md px-3.5 py-2 rounded-full border border-white/10">
-        {heroSlides.map((_, index) => (
+      <div className="absolute bottom-6 left-6 sm:left-auto sm:bottom-8 sm:right-8 z-20 flex items-center gap-2 bg-black/30 backdrop-blur-md px-3.5 py-2 rounded-full border border-white/10">
+        {heroSlides.map((slide, index) => (
           <button
-            key={index}
+            key={slide.id}
+            type="button"
             onClick={() => setCurrentIndex(index)}
-            className={`h-2 rounded-full transition-all duration-300 ${
+            className={`h-2 rounded-full transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
               index === currentIndex ? 'w-6 bg-accent' : 'w-2 bg-white/40 hover:bg-white/70'
             }`}
-            aria-label={`Go to slide ${index + 1}`}
+            aria-label={`Go to slide ${index + 1}: ${slide.eyebrow}`}
+            aria-current={index === currentIndex ? 'true' : undefined}
           />
         ))}
       </div>
